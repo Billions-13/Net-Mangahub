@@ -1,23 +1,21 @@
 # MangaHub — Manga Tracking System
 
-Final project for **IT096IIU — Net-Centric Programming**. MangaHub lets users discover manga, maintain a private reading library, and synchronize progress across authenticated TCP clients. The finished group project also includes a terminal interface, chapter alerts, and real-time discussion; those modules belong to Member 2 and **are not implemented in the Member 1 handoff**.
+Final project for **IT096IU — Net-Centric Programming**. MangaHub lets users discover manga, maintain a private reading library, and synchronize progress across authenticated TCP clients. It also provides a tview terminal interface, UDP chapter alerts, and WebSocket room chat.
 
 ## 1. Implementation status
 
-| Component | Member | Status in this handoff |
+| Component | Member | Status |
 |---|---|---|
 | Go/Gin REST API, bcrypt, JWT | 1 | Implemented |
-| Backend SQLite (users, user_library) | 1 | Implemented |
-| Catalog SQLite and 35 bundled manga | 1 | Implemented |
+| Backend SQLite and Catalog SQLite (35 bundled manga) | 1 | Implemented |
 | Independent gRPC Catalog Service | 1 | Implemented |
-| TCP progress server and JWT handshake | 1 | Implemented |
-| End-to-end backend integration test | 1 | Included; run locally before handoff |
-| Go tview TUI / HTTP and TCP clients | 2 | Pending |
-| UDP subscriptions / chapter notifications | 2 | Pending |
-| WebSocket chat / rooms | 2 | Pending |
-| Protected admin chapter-release API | 2 | Pending |
+| TCP progress server | 1 | Implemented |
+| Go tview TUI with HTTP and TCP clients | 2 | Implemented |
+| UDP subscriptions and chapter alerts | 2 | Implemented |
+| WebSocket room chat | 2 | Implemented |
+| Protected admin chapter-release API | 2 | Implemented |
 
-The 35 records are metadata only, not manga pages. Seed counts are demonstration baselines, not a live chapter feed. See `docs/MANGA_SOURCES.md`.
+The 35 records are metadata only, not manga pages. Seed counts are demonstration baselines. See `docs/MANGA_SOURCES.md`.
 
 ## 2. Requirements
 
@@ -32,7 +30,13 @@ The 35 records are metadata only, not manga pages. Seed counts are demonstration
 ```text
 cmd/backend/             Gin REST API + TCP server startup
 cmd/catalog/             Independent gRPC Catalog process
-cmd/tui/                 Reserved for Member 2
+cmd/tui/                 Terminal client
+internal/tui/            tview screens and REST client
+internal/tcp/client/     TCP progress client
+internal/udp/            UDP alert server and client
+internal/websocket/      Chat hub and client
+internal/admin/          Protected chapter release
+scripts/release.ps1      Demo release trigger
 internal/auth/           Registration, login, JWT verification
 internal/catalog/        gRPC Catalog implementation
 internal/config/         Environment configuration
@@ -52,6 +56,7 @@ Open VS Code at the **repository root**, the folder containing `go.mod`.
 
 ```powershell
 go version
+go mod tidy
 go mod download
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
@@ -68,7 +73,14 @@ $secret = [Convert]::ToBase64String($bytes)
     Set-Content .env
 ```
 
-Verify that `.env` contains `JWT_SECRET=` followed by the generated string, **not** `CHANGE_ME`. Do not paste that secret into screenshots, commits, issues, or reports. A different secret invalidates previously issued tokens.
+Also set a private `ADMIN_TOKEN` (at least 16 characters) in `.env`; without it the release route stays disabled:
+
+```powershell
+$admin = [guid]::NewGuid().ToString('N')
+(Get-Content .env) -replace '^ADMIN_TOKEN=.*$', "ADMIN_TOKEN=$admin" | Set-Content .env
+```
+
+If your `.env` has no `ADMIN_TOKEN` line, add one by hand. Verify that `.env` contains `JWT_SECRET=` followed by the generated string, **not** `CHANGE_ME`. Do not paste that secret into screenshots, commits, issues, or reports. A different secret invalidates previously issued tokens.
 
 Use `.env` for local overrides; the committed `.env.example` is only a template. The program will create `data/` and the SQLite files if needed.
 
@@ -76,17 +88,18 @@ Use `.env` for local overrides; the committed `.env.example` is only a template.
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `HTTP_ADDR` | `:8080` | Gin REST; Member 2 later adds WebSocket listener |
+| `HTTP_ADDR` | `:8080` | Gin REST and WebSocket `/ws` |
 | `TCP_ADDR` | `:9090` | TCP progress synchronization |
-| `UDP_ADDR` | `:9091` | Reserved for Member 2; not running yet |
+| `UDP_ADDR` | `:9091` | UDP chapter alerts |
 | `GRPC_ADDR` | `:9092` | Catalog gRPC listener |
 | `GRPC_TARGET` | `localhost:9092` | Backend-to-Catalog dial target |
 | `BACKEND_DB_PATH` | `data/backend.db` | Users + per-user library |
 | `CATALOG_DB_PATH` | `data/catalog.db` | Manga metadata |
 | `JWT_TTL_HOURS` | `24` | Signed-token lifetime |
-| `JWT_SECRET` | required in `.env` | Shared by HTTP auth and TCP server |
+| `JWT_SECRET` | required in `.env` | Shared by HTTP, TCP, UDP and WebSocket auth |
+| `ADMIN_TOKEN` | empty (release disabled) | `X-Admin-Token` for chapter release |
 
-For local-only access, it is advisable to use `HTTP_ADDR=127.0.0.1:8080`, `TCP_ADDR=127.0.0.1:9090`, and `GRPC_ADDR=127.0.0.1:9092` in `.env`. The defaults using `:` may listen on multiple network interfaces. This is a **local demonstration**, not a production deployment with TLS.
+For local-only access, it is advisable to use `HTTP_ADDR=127.0.0.1:8080`, `TCP_ADDR=127.0.0.1:9090`, `UDP_ADDR=127.0.0.1:9091`, and `GRPC_ADDR=127.0.0.1:9092` in `.env`. The defaults using `:` may listen on multiple network interfaces. This is a **local demonstration**, not a production deployment with TLS.
 
 ## 6. Start the services
 
@@ -106,15 +119,41 @@ The first startup should log `Catalog ready: 35 manga (35 newly seeded)`. Later 
 go run ./cmd/backend
 ```
 
-The backend starts HTTP (`8080`) and TCP (`9090`) in the **same process**. It calls Catalog over gRPC. Stop either service with **Ctrl+C** in its own terminal.
+The backend starts HTTP and WebSocket (`8080`), TCP (`9090`) and UDP (`9091`) in the **same process**. It calls Catalog over gRPC. Stop either service with **Ctrl+C** in its own terminal.
 
-**Terminal 3 — TUI (after Member 2 implements it):**
+**Terminal 3 (and more) — TUI:**
 
 ```powershell
 go run ./cmd/tui
 ```
 
-The TUI command is the agreed final entry point; it **does not run** in the Member 1-only handoff.
+Other addresses: `go run ./cmd/tui -api http://127.0.0.1:8080 -tcp 127.0.0.1:9090 -udp 127.0.0.1:9091`.
+Use Windows Terminal with a window of at least 100x28. VS Code may capture function keys; Alt+1..5 works as an alternative.
+
+### TUI keys
+
+| Key | Action |
+|---|---|
+| F1..F5 / Alt+1..5 | Help, Browse, Library, Chat, Alerts |
+| Esc / F10 / Ctrl+C | Back / Logout / Quit |
+| Enter | Search, open details, edit a library row, join a room, send |
+| Tab | Move between fields |
+| r (Library) | Reload |
+| s / u (Alerts) | Subscribe / unsubscribe |
+
+### Demo accounts
+
+There are no built-in accounts. In the TUI, type a username and password and choose **Register**
+(for example `alice` and `bob`; password of at least 8 characters).
+
+### Publish a new chapter
+
+```powershell
+.\scripts\release.ps1 -MangaId one-piece -TotalChapters 1200
+```
+
+The number must be greater than the current total. If PowerShell blocks the script, run
+`Set-ExecutionPolicy -Scope Process RemoteSigned` and `Unblock-File .\scripts\release.ps1` first.
 
 ## 7. Verify a running backend
 
@@ -191,7 +230,7 @@ Each process owns its own SQLite file. The Gin backend **never directly queries 
 - **Port already in use:** stop duplicate servers or select unused ports in `.env`; ensure `GRPC_ADDR` and `GRPC_TARGET` match.
 - **HTTP `401`:** log in again and send `Authorization: Bearer <token>` to private routes.
 - **HTTP `409`:** duplicate username, duplicate manga in a library, or a stale progress `version`.
-- **No UDP/WS/TUI yet:** those are Member 2 deliverables, not missing Member 1 setup steps.
+- **TUI shows `disconnected, retrying`:** check that the backend is running and the `-tcp` address matches.
 - **`404 /favicon.ico`:** harmless browser icon request; no favicon endpoint is implemented.
 - **No manga reset after restart:** intentional; the bundled JSON is seeded only if the Catalog database is empty.
 
@@ -204,15 +243,20 @@ Commit `go.mod`, `go.sum`, `.env.example`, Go source, generated `proto/mangapb/*
 - `docs/API_CONTRACT.md` — current HTTP API shapes, auth rules, error statuses.
 - `docs/NETWORK_CONTRACT.md` — TCP and gRPC messages, timeouts, integration boundaries.
 - `docs/TCP_PROGRESS_CONTRACT.md` — detailed TCP Server implementation contract.
+- `docs/UDP_CONTRACT.md`, `docs/WEBSOCKET_CONTRACT.md` — Member 2 protocols.
+- `docs/MEMBER2_TESTS.md`, `docs/MEMBER2_REPORT_DRAFT.md` — Member 2 evidence and report material.
 - `docs/MANGA_SOURCES.md` — manga seed references and data limitations.
 - `docs/TEST_CHECKLIST.md` — verification plan and evidence tracking.
 - `docs/MEMBER1_HANDOFF.md` — instructions to merge and hand off to Member 2.
 - `docs/MEMBER1_REPORT_DRAFT.md` — Member 1's report material; **not** the final group `REPORT.pdf`.
 
-## 13. Known limitations before Member 2 integration
+## 13. Known limitations
 
-- No `cmd/tui` user interface yet; browsing is through REST responses and automated tests.
-- UDP alerts, `POST /api/admin/manga/:id/release`, and WebSocket chat are reserved integration points, not implemented endpoints.
-- TCP progress events target all authenticated sessions of the same user. They **may include the initiating session**, because no cross-protocol origin-session ID is available yet; clients should de-duplicate by `(manga_id, version)`.
-- The seed's chapter counts are demonstration values; the system does not refresh them automatically from a publisher.
-- The final English `REPORT.pdf`, group demo, and `.zip` submission are completed after Member 2 has integrated TUI/UDP/WebSocket.
+- TCP progress events may include the initiating session; the TUI ignores them by `version`.
+- Adding a manga sends no TCP event; other sessions see it when they reload the library.
+- UDP is best-effort. After a backend restart a client re-subscribes within 30 seconds, and an
+  alert released in that gap is lost. The status line may still show `subscribed` for about a minute while the backend is down.
+- Chat history is not stored. After a connection loss, rejoin the room by pressing Enter on its name.
+- No TLS: tokens travel in clear text. Run on a local machine or trusted network only.
+- Chapter counts are demonstration values and change only through the admin release.
+- Final `REPORT.pdf` and submission zip are prepared by the team.
