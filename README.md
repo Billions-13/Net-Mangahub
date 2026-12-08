@@ -31,6 +31,8 @@ The 35 records are metadata only, not manga pages. Seed counts are demonstration
 cmd/backend/             Gin REST API + TCP server startup
 cmd/catalog/             Independent gRPC Catalog process
 cmd/tui/                 Terminal client
+cmd/web/                 Web client gateway
+internal/webui/          Web gateway and static page
 internal/tui/            tview screens and REST client
 internal/tcp/client/     TCP progress client
 internal/udp/            UDP alert server and client
@@ -129,6 +131,16 @@ go run ./cmd/tui
 
 Other addresses: `go run ./cmd/tui -api http://127.0.0.1:8080 -tcp 127.0.0.1:9090 -udp 127.0.0.1:9091`.
 Use Windows Terminal with a window of at least 100x28. VS Code may capture function keys; Alt+1..5 works as an alternative.
+
+### Web client (optional)
+
+A browser front end is also available. With Catalog and Backend running:
+
+```powershell
+go run ./cmd/web
+```
+
+Open `http://127.0.0.1:3000`. See `docs/WEB_CLIENT.md` for the architecture and presentation notes.
 
 ### TUI keys
 
@@ -244,6 +256,7 @@ Commit `go.mod`, `go.sum`, `.env.example`, Go source, generated `proto/mangapb/*
 - `docs/NETWORK_CONTRACT.md` — TCP and gRPC messages, timeouts, integration boundaries.
 - `docs/TCP_PROGRESS_CONTRACT.md` — detailed TCP Server implementation contract.
 - `docs/UDP_CONTRACT.md`, `docs/WEBSOCKET_CONTRACT.md` — Member 2 protocols.
+- `docs/WEB_CLIENT.md` — web client architecture and presentation notes.
 - `docs/MEMBER2_TESTS.md`, `docs/MEMBER2_REPORT_DRAFT.md` — Member 2 evidence and report material.
 - `docs/MANGA_SOURCES.md` — manga seed references and data limitations.
 - `docs/TEST_CHECKLIST.md` — verification plan and evidence tracking.

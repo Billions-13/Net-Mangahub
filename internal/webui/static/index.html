@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MangaHub</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8590c'/%3E%3Cpath d='M8 23V9l8 8 8-8v14' fill='none' stroke='white' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">MangaHub</div>
+    <nav id="nav" class="tabs" hidden>
+      <button data-view="browse" class="tab active">Browse</button>
+      <button data-view="library" class="tab">My Library</button>
+      <button data-view="chat" class="tab">Discussion</button>
+      <button data-view="alerts" class="tab">Alerts <span id="alert-badge" class="badge" hidden>0</span></button>
+    </nav>
+    <div class="spacer"></div>
+    <div id="status" class="status" hidden>
+      <span class="pill" id="pill-sync" title="Progress sync (TCP)"><i></i>Sync</span>
+      <span class="pill" id="pill-udp" title="Chapter alerts (UDP)"><i></i>Alerts</span>
+      <span class="pill" id="pill-chat" title="Discussion (WebSocket)"><i></i>Chat</span>
+    </div>
+    <div id="user" class="user" hidden>
+      <span id="user-name"></span>
+      <button id="logout" class="link">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-login" class="view active">
+      <form id="login-form" class="card narrow" autocomplete="on">
+        <h1>Welcome to MangaHub</h1>
+        <p class="muted">Track your reading, sync progress across devices, and talk about new chapters.</p>
+        <label>Username <input id="login-user" name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
+        <label>Password <input id="login-pass" name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+        <div class="row">
+          <button type="submit" class="primary" id="btn-login">Log in</button>
+          <button type="button" id="btn-register">Register</button>
+        </div>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="view-browse" class="view">
+      <form id="search-form" class="searchbar" role="search">
+        <input id="search-q" type="search" placeholder="Search by title, author or genre" aria-label="Search manga">
+        <button class="primary" type="submit">Search</button>
+      </form>
+      <p id="browse-empty" class="muted" hidden>No manga matched your search.</p>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <section id="view-library" class="view">
+      <div class="head"><h2>My Library</h2><button id="reload-library">Reload</button></div>
+      <p id="library-empty" class="muted" hidden>Your library is empty. Open Browse and add a manga.</p>
+      <div class="tablewrap">
+        <table id="library-table" hidden>
+          <thead><tr><th>Title</th><th>Status</th><th>Progress</th><th>Chapter</th><th></th></tr></thead>
+          <tbody id="library-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-chat" class="view">
+      <div class="head">
+        <h2>Discussion</h2>
+        <form id="room-form" class="inline">
+          <input id="room-name" value="general" aria-label="Room name" maxlength="64">
+          <button class="primary" type="submit">Join room</button>
+        </form>
+      </div>
+      <div id="chat-log" class="chatlog" aria-live="polite"><p class="muted">Join a room to start talking.</p></div>
+      <form id="chat-form" class="inline">
+        <input id="chat-text" placeholder="Write a message" maxlength="500" aria-label="Message" autocomplete="off" disabled>
+        <button class="primary" type="submit" id="chat-send" disabled>Send</button>
+      </form>
+    </section>
+
+    <section id="view-alerts" class="view">
+      <div class="head"><h2>Chapter alerts</h2>
+        <span id="alerts-state" class="muted"></span>
+      </div>
+      <p class="muted">You are subscribed automatically while logged in. Alerts arrive over UDP, so delivery is best-effort and nothing is stored while you are offline.</p>
+      <ul id="alert-list" class="alerts"><li class="muted">No chapter alerts yet.</li></ul>
+
+      <details class="card demo">
+        <summary>Presenter tools: publish a new chapter</summary>
+        <p class="muted">Calls the protected admin route. The admin token is typed here and is never stored.</p>
+        <form id="release-form" class="inline wrap">
+          <select id="release-manga" aria-label="Manga"></select>
+          <input id="release-total" type="number" min="1" placeholder="New total chapters" aria-label="New total chapters" required>
+          <input id="release-token" type="password" placeholder="ADMIN_TOKEN" aria-label="Admin token" autocomplete="off" required>
+          <button class="primary" type="submit">Publish</button>
+        </form>
+        <p id="release-result" class="muted" role="status"></p>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+    <div id="detail-body"></div>
+  </dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
