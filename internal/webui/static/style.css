@@ -133,3 +133,20 @@ dialog{width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overfl
 @media(max-width:900px){.auth-shell{grid-template-columns:1fr;max-width:620px}.auth-art{padding:30px;min-height:0}.auth-art h1{font-size:3rem}.auth-posters{max-width:320px;margin:10px auto 18px;min-height:0}.auth-panel{padding:30px}.hero{grid-template-columns:1fr .65fr}.status{order:5}.grid{gap:14px}}
 @media(max-width:600px){.topbar{gap:8px;padding:10px 14px}.tabs{order:3;width:100%;overflow:auto;flex-wrap:nowrap}.tab{padding:8px;font-size:.8rem}.status{width:auto;order:4}.brand{font-size:18px}.hero{grid-template-columns:1fr;padding:24px;min-height:0}.hero-posters{max-width:290px;margin:18px auto 0}.auth-art h1{font-size:2.5rem}.auth-art p{font-size:.88rem}.auth-posters{max-width:240px}.auth-panel{padding:22px}.auth-shell{border-radius:18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.manga .meta{padding:10px}.filterbar label{flex:1;min-width:105px}.searchbar button{padding:8px 12px}.detail-cover{width:105px;height:158px;margin-right:12px}.head{align-items:flex-start}.chatlog{height:45vh}.site-footer{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+
+#brand-home {
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+#brand-home:hover {
+    opacity: 0.8;
+}
+
+#brand-home:active {
+    transform: scale(0.97);
+}

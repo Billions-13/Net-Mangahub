@@ -103,6 +103,19 @@
   }
   const tone = s => /^(connected|subscribed)$/.test(s) ? 'on' : /^(connecting|subscribing|off)$/.test(s) ? 'wait' : 'off';
 
+  $('#brand-home').addEventListener('click', () => {
+    if (state.token) {
+        show('browse');
+        $('#search-q').value = '';
+        $('#genre-filter').value = '';
+        $('#status-filter').value = '';
+        loadCatalog('');
+    } else {
+        show('login');
+        setAuthMode(false);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+});
   // ---------- login ----------
   function loginError(text) { $('#login-error').textContent = text || ''; }
   function setAuthMode(register) {
