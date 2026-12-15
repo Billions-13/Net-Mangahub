@@ -1,7 +1,6 @@
 # MangaHub Web Client (presentation notes)
 
-The web client is an extra front end for the course "Web Application Programming". The graded
-terminal client (`cmd/tui`) is unchanged and both clients can run at the same time.
+The web client is an optional extra front end for Net-Centric Programming. The graded interface remains Go tview (`cmd/tui`). The web client cannot replace the TUI in the live demonstration.
 
 ## Run
 
@@ -58,10 +57,10 @@ The backend was not modified.
 
 ## Limitations (say these before you are asked)
 
-- No TLS: use on a local machine only.
+- Local direct TCP/UDP/gRPC connections do not use TLS. Public Railway web access should use HTTPS; keep the internal listeners private and mount a persistent volume at /data if data must survive redeployment.
 - UDP is best-effort; alerts are not stored while a tab is closed.
 - A token in a URL is weaker than a header; a production system would use a short-lived ticket or cookie.
-- Covers are generated initials, because the data set holds metadata only.
+- All 35 seeded manga have locally embedded original SVG concept illustrations, not official publisher covers. Unknown titles have a local fallback. No chapter pages or scans are hosted.
 - Chat history is not stored.
 
 ## Likely questions
@@ -69,3 +68,9 @@ The backend was not modified.
 - *Why not call the backend from the browser directly?* Browsers cannot use TCP/UDP, and the WebSocket cannot send the auth header.
 - *Why Server-Sent Events and not another WebSocket?* The flow is one-way (server to browser) and `EventSource` reconnects by itself.
 - *Why no framework?* The pages are small; vanilla JS keeps the demo dependency-free and offline.
+
+## Web redesign verification
+
+Login and registration use separate forms. Registration validates username, password byte length and confirmation, then returns to sign-in. Browse supports server-side search and client-side genre/status filtering, using the same API and existing gateway. All artwork is embedded at build time; no external image CDN or catalog schema migration is required. The artwork is conceptual, not a claim of official publisher artwork.
+
+Before release, run `go test -count=1 ./...` and verify registration, login, search, filters, details, library, progress sync, alerts and chat in the browser. Verify the required protocols separately in the TUI. Do not mark manual checks as observed until actually run.

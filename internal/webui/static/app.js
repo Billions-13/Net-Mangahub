@@ -43,16 +43,16 @@
     setTimeout(() => node.remove(), 4500);
   }
 
-  function hueOf(text) {
-    let h = 0;
-    for (const ch of text) h = (h * 31 + ch.codePointAt(0)) % 360;
-    return h;
-  }
-  function cover(title, className) {
-    const h = hueOf(title);
-    const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0]).join('').toUpperCase();
-    const node = el('div', { class: className, 'aria-hidden': 'true', text: initials });
-    node.style.background = `linear-gradient(135deg, hsl(${h} 55% 40%), hsl(${(h + 45) % 360} 60% 32%))`;
+  const COVER_IDS = new Set(["one-piece","naruto","bleach","dragon-ball","death-note","demon-slayer","jujutsu-kaisen","my-hero-academia","haikyu","the-promised-neverland","dr-stone","assassination-classroom","chainsaw-man","spy-x-family","sakamoto-days","black-clover","one-punch-man","kaiju-no-8","kaguya-sama","golden-kamuy","mashle","hells-paradise","food-wars","yu-yu-hakusho","blue-flag","undead-unluck","attack-on-titan","fairy-tail","a-silent-voice","your-lie-in-april","fire-force","vinland-saga","blue-lock","kurokos-basketball","slam-dunk"]);
+  function cover(manga, className) {
+    const node = el('div', { class: className, 'aria-hidden': 'true' });
+    const id = manga && manga.id;
+    const image = el('img', { src: '/covers/' + (COVER_IDS.has(id) ? id : 'default') + '.svg',
+      alt: '', loading: 'lazy', decoding: 'async' });
+    image.addEventListener('error', () => {
+      if (!image.src.endsWith('/covers/default.svg')) image.src = '/covers/default.svg';
+    }, { once: true });
+    node.append(image);
     return node;
   }
   const titleOf = id => (state.catalog.get(id) || {}).title || id;
@@ -105,30 +105,79 @@
 
   // ---------- login ----------
   function loginError(text) { $('#login-error').textContent = text || ''; }
-
+  function setAuthMode(register) {
+    $('#login-form').hidden = register;
+    $('#register-form').hidden = !register;
+    loginError('');
+    $('#register-error').textContent = '';
+    $('#auth-notice').textContent = '';
+    for (const id of ['login-pass', 'register-pass', 'register-confirm']) {
+      const input = $('#' + id);
+      input.value = '';
+      input.type = 'password';
+      const toggle = document.querySelector('[data-password="' + id + '"]');
+      toggle.textContent = 'Show';
+      toggle.setAttribute('aria-label', 'Show password');
+      toggle.setAttribute('aria-pressed', 'false');
+    }
+    $(register ? '#register-user' : '#login-user').focus();
+  }
+  document.querySelectorAll('[data-password]').forEach(button => {
+    button.addEventListener('click', () => {
+      const field = $('#' + button.dataset.password);
+      const visible = field.type === 'password';
+      field.type = visible ? 'text' : 'password';
+      button.textContent = visible ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', String(visible));
+    });
+  });
+  $('#btn-register').addEventListener('click', () => { if (!state.busy) setAuthMode(true); });
+  $('#back-login').addEventListener('click', () => { if (!state.busy) setAuthMode(false); });
+  function validCredentials(username, password) {
+    const bytes = new TextEncoder().encode(password).length;
+    return /^[A-Za-z0-9_]{3,32}$/.test(username) && bytes >= 8 && bytes <= 72;
+  }
   async function authenticate(register) {
     if (state.busy) return;
-    const username = $('#login-user').value.trim();
-    const password = $('#login-pass').value;
-    if (username.length < 3 || password.length < 8) {
-      loginError('Username needs 3+ characters and password 8+.');
+    const username = $(register ? '#register-user' : '#login-user').value.trim();
+    const password = $(register ? '#register-pass' : '#login-pass').value;
+    const error = register ? $('#register-error') : $('#login-error');
+    const submit = register ? $('#register-submit') : $('#btn-login');
+    error.textContent = '';
+    $('#auth-notice').textContent = '';
+    if (!validCredentials(username, password)) {
+      error.textContent = 'Use 3–32 letters, numbers or underscores; password must be 8–72 bytes.';
+      return;
+    }
+    if (register && password !== $('#register-confirm').value) {
+      error.textContent = 'Passwords do not match.';
       return;
     }
     state.busy = true;
-    loginError('');
+    submit.disabled = true;
     try {
-      if (register) await api('/api/auth/register', { method: 'POST', body: { username, password }, auth: false });
-      const data = await api('/api/auth/login', { method: 'POST', body: { username, password }, auth: false });
-      $('#login-pass').value = '';
-      startSession(username, data.access_token);
+      if (register) {
+        await api('/api/auth/register', { method: 'POST', body: { username, password }, auth: false });
+        $('#register-form').reset();
+        setAuthMode(false);
+        $('#login-user').value = username;
+        $('#auth-notice').textContent = 'Account created. Sign in with your new password.';
+        $('#login-pass').focus();
+      } else {
+        const data = await api('/api/auth/login', { method: 'POST', body: { username, password }, auth: false });
+        $('#login-pass').value = '';
+        startSession(username, data.access_token);
+      }
     } catch (err) {
-      loginError(err.message);
+      error.textContent = err.message;
     } finally {
       state.busy = false;
+      submit.disabled = false;
     }
   }
   $('#login-form').addEventListener('submit', e => { e.preventDefault(); authenticate(false); });
-  $('#btn-register').addEventListener('click', () => authenticate(true));
+  $('#register-form').addEventListener('submit', e => { e.preventDefault(); authenticate(true); });
   $('#logout').addEventListener('click', () => logout('Logged out.'));
 
   function startSession(username, token) {
@@ -156,38 +205,73 @@
     setChatEnabled(false);
     renderBadge();
     $('#login-user').value = '';
+    $('#search-q').value = '';
+    $('#genre-filter').value = $('#status-filter').value = '';
     show('login');
+    setAuthMode(false);
     loginError(reason || '');
     $('#login-user').focus();
   }
 
   // ---------- browse ----------
+  let searchRequest = 0;
   $('#search-form').addEventListener('submit', e => { e.preventDefault(); loadCatalog($('#search-q').value.trim()); });
+  $('#genre-filter').addEventListener('change', renderGrid);
+  $('#status-filter').addEventListener('change', renderGrid);
+  $('#hero-explore').addEventListener('click', () => {
+    $('#catalog-heading').scrollIntoView({ behavior: 'auto', block: 'start' });
+    $('#search-q').focus({ preventScroll: true });
+  });
+  $('#reset-filters').addEventListener('click', () => {
+    $('#search-q').value = $('#genre-filter').value = $('#status-filter').value = '';
+    loadCatalog('');
+  });
 
   async function loadCatalog(query) {
+    const request = ++searchRequest;
+    const token = state.token;
+    $('#browse-loading').hidden = false;
+    $('#browse-empty').hidden = true;
     try {
       const data = await api('/api/manga?q=' + encodeURIComponent(query));
+      if (request !== searchRequest || state.token !== token) return;
       state.results = data.manga || [];
       for (const m of state.results) state.catalog.set(m.id, m);
+      const filter = $('#genre-filter');
+      const keep = filter.value;
+      const genres = [...new Set([...state.catalog.values()].flatMap(m => m.genres || []))].sort();
+      filter.replaceChildren(el('option', { value: '', text: 'All genres' }),
+        ...genres.map(g => el('option', { value: g, text: g })));
+      filter.value = genres.includes(keep) ? keep : '';
       renderGrid();
       renderReleaseOptions();
       renderLibrary();
     } catch (err) {
+      if (request !== searchRequest || state.token !== token) return;
       state.results = [];
       renderGrid();
       toast(err.message, 'bad');
+    } finally {
+      if (request === searchRequest) $('#browse-loading').hidden = true;
     }
   }
 
   function renderGrid() {
-    $('#browse-empty').hidden = state.results.length > 0;
-    $('#grid').replaceChildren(...state.results.map(m =>
-      el('button', { class: 'manga', type: 'button', onclick: () => openDetail(m.id) },
-        cover(m.title, 'cover'),
+    const genre = $('#genre-filter').value, status = $('#status-filter').value;
+    const visible = state.results.filter(m => (!genre || (m.genres || []).includes(genre)) &&
+      (!status || m.status === status));
+    $('#result-count').textContent = visible.length + (visible.length === 1 ? ' title' : ' titles');
+    $('#browse-empty').hidden = visible.length > 0;
+    $('#grid').replaceChildren(...visible.map(m =>
+      el('button', { class: 'manga', type: 'button', onclick: () => openDetail(m.id),
+        'aria-label': 'View details for ' + m.title },
+        el('div', { class: 'cover-wrap' }, cover(m, 'cover'),
+          el('span', { class: 'manga-status ' + (m.status === 'ongoing' ? 'ongoing' : 'finished'), text: m.status }),
+          el('span', { class: 'cover-action', text: 'View details →' })),
         el('div', { class: 'meta' },
           el('span', { class: 'title', text: m.title }),
           el('span', { class: 'sub', text: m.author }),
-          el('span', { class: 'sub', text: `${m.total_chapters} chapters · ${m.status}` }),
+          el('span', { class: 'chapter-count', text: m.total_chapters + ' chapters' }),
           el('span', {}, (m.genres || []).slice(0, 3).map(g => el('span', { class: 'tag', text: g })))))));
   }
 
@@ -219,14 +303,16 @@
     } });
 
     $('#detail-body').replaceChildren(
-      cover(manga.title, 'detail-cover'),
+      cover(manga, 'detail-cover'),
+      el('p', { class: 'eyebrow', text: 'MANGA PROFILE' }),
       el('h2', { id: 'detail-title', text: manga.title }),
       el('div', {}, (manga.genres || []).map(g => el('span', { class: 'tag', text: g }))),
       el('dl', { class: 'facts' },
         el('dt', { text: 'Author' }), el('dd', { text: manga.author }),
         el('dt', { text: 'Status' }), el('dd', { text: manga.status }),
         el('dt', { text: 'Chapters' }), el('dd', { text: String(manga.total_chapters) })),
-      el('p', { text: manga.description }),
+      el('p', { class: 'description', text: manga.description }),
+      el('p', { class: 'muted tracker-note', text: 'Track your reading here. MangaHub does not host chapter pages.' }),
       el('div', { class: 'row' }, status, add, discuss));
     $('#detail').showModal();
   }
@@ -292,7 +378,7 @@
     const bar = el('div', { class: 'bar', role: 'img', 'aria-label': percent + ' percent read' }, el('span'));
     bar.firstChild.style.width = percent + '%';
     return el('tr', { class: flash ? 'flash' : '' },
-      el('td', { text: titleOf(entry.manga_id) }),
+      el('td', {}, el('div', { class: 'library-title' }, cover(manga || { id: entry.manga_id }, 'mini-cover'), el('strong', { text: titleOf(entry.manga_id) }))),
       el('td', {}, status),
       el('td', {}, bar, el('small', { class: 'muted', text: `${entry.current_chapter} / ${total ?? '?'}` })),
       el('td', {}, el('div', { class: 'inline' }, chapter)),

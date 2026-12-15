@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">MangaHub</div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">M</span>MANGA<span>HUB</span></div>
     <nav id="nav" class="tabs" hidden>
       <button data-view="browse" class="tab active">Browse</button>
       <button data-view="library" class="tab">My Library</button>
@@ -30,30 +30,57 @@
 
   <main>
     <section id="view-login" class="view active">
-      <form id="login-form" class="card narrow" autocomplete="on">
-        <h1>Welcome to MangaHub</h1>
-        <p class="muted">Track your reading, sync progress across devices, and talk about new chapters.</p>
-        <label>Username <input id="login-user" name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
-        <label>Password <input id="login-pass" name="password" type="password" autocomplete="current-password" required minlength="8"></label>
-        <div class="row">
-          <button type="submit" class="primary" id="btn-login">Log in</button>
-          <button type="button" id="btn-register">Register</button>
+      <div class="auth-shell">
+        <div class="auth-art">
+          <div class="eyebrow">THE MANGA TRACKING CLUB</div>
+          <h1>Every story.<br>Every chapter.</h1>
+          <p>Discover your next obsession. Keep your reading journey in sync, and share the excitement with your community.</p>
+          <div class="auth-posters" aria-hidden="true"><img src="/covers/one-piece.svg" alt=""><img src="/covers/jujutsu-kaisen.svg" alt=""><img src="/covers/blue-lock.svg" alt=""></div>
+          <div class="auth-features"><span>01 · Discover</span><span>02 · Track</span><span>03 · Connect</span></div>
         </div>
-        <p id="login-error" class="error" role="alert"></p>
-      </form>
+        <div class="auth-panel">
+          <form id="login-form" class="auth-form" autocomplete="on">
+            <div class="eyebrow">MEMBER ACCESS</div><h2>Welcome back.</h2>
+            <p class="muted">Sign in to continue your manga journey.</p>
+            <label>Username <input id="login-user" name="username" placeholder="Your username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}"></label>
+            <label>Password <span class="password-field"><input id="login-pass" name="password" placeholder="Your password" type="password" autocomplete="current-password" required minlength="8" maxlength="72"><button type="button" class="password-toggle" data-password="login-pass" aria-label="Show password" aria-pressed="false">Show</button></span></label>
+            <button type="submit" class="primary auth-submit" id="btn-login">Sign in <span aria-hidden="true">→</span></button>
+            <p id="login-error" class="error" role="alert"></p>
+            <p id="auth-notice" class="notice" role="status"></p>
+            <div class="auth-switch">New to MangaHub? <button type="button" id="btn-register" class="link">Create an account</button></div>
+          </form>
+          <form id="register-form" class="auth-form" autocomplete="on" hidden>
+            <div class="eyebrow">START YOUR COLLECTION</div><h2>Create account.</h2>
+            <p class="muted">Join MangaHub and build your personal library.</p>
+            <label>Choose a username <input id="register-user" name="username" placeholder="Letters, numbers, underscore" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}"></label>
+            <label>Create a password <span class="password-field"><input id="register-pass" type="password" name="password" placeholder="At least 8 characters" autocomplete="new-password" required minlength="8" maxlength="72"><button type="button" class="password-toggle" data-password="register-pass" aria-label="Show password" aria-pressed="false">Show</button></span></label>
+            <label>Confirm password <span class="password-field"><input id="register-confirm" type="password" name="confirmation" placeholder="Repeat your password" autocomplete="new-password" required minlength="8" maxlength="72"><button type="button" class="password-toggle" data-password="register-confirm" aria-label="Show password" aria-pressed="false">Show</button></span></label>
+            <button type="submit" class="primary auth-submit" id="register-submit">Create account <span aria-hidden="true">→</span></button>
+            <p id="register-error" class="error" role="alert"></p>
+            <div class="auth-switch">Already a member? <button type="button" id="back-login" class="link">Sign in instead</button></div>
+          </form>
+        </div>
+      </div>
     </section>
 
     <section id="view-browse" class="view">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy"><p class="eyebrow">YOUR NEXT ADVENTURE STARTS HERE</p><h1 id="hero-title">Stories worth<br><em>getting lost in.</em></h1><p>Explore manga, build your collection, and keep every chapter in sync.</p><button type="button" id="hero-explore" class="primary">Explore the catalog ↓</button></div>
+        <div class="hero-posters" aria-hidden="true"><img src="/covers/naruto.svg" alt=""><img src="/covers/one-piece.svg" alt=""><img src="/covers/demon-slayer.svg" alt=""></div>
+      </section>
+      <div id="catalog-heading" class="head section-heading"><div><p class="eyebrow">DISCOVER / 01</p><h2>Explore manga</h2><p class="muted">Original concept artwork · Reading tracker, not a manga reader</p></div><span id="result-count" class="result-count" role="status"></span></div>
       <form id="search-form" class="searchbar" role="search">
         <input id="search-q" type="search" placeholder="Search by title, author or genre" aria-label="Search manga">
         <button class="primary" type="submit">Search</button>
       </form>
-      <p id="browse-empty" class="muted" hidden>No manga matched your search.</p>
+      <div class="filterbar"><label>Genre <select id="genre-filter"><option value="">All genres</option></select></label><label>Status <select id="status-filter"><option value="">All statuses</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select></label><button type="button" id="reset-filters">Clear filters</button></div>
+      <p id="browse-loading" class="muted" role="status" hidden>Loading manga…</p>
+      <p id="browse-empty" class="empty-state muted" hidden>No manga matched your search. Try another title or clear your filters.</p>
       <div id="grid" class="grid"></div>
     </section>
 
     <section id="view-library" class="view">
-      <div class="head"><h2>My Library</h2><button id="reload-library">Reload</button></div>
+      <div class="head section-heading"><div><p class="eyebrow">YOUR COLLECTION / 02</p><h2>My Library</h2><p class="muted">Pick up where you left off. Your progress syncs across active sessions.</p></div><button id="reload-library">Refresh library</button></div>
       <p id="library-empty" class="muted" hidden>Your library is empty. Open Browse and add a manga.</p>
       <div class="tablewrap">
         <table id="library-table" hidden>
@@ -65,7 +92,7 @@
 
     <section id="view-chat" class="view">
       <div class="head">
-        <h2>Discussion</h2>
+        <div><p class="eyebrow">COMMUNITY / 03</p><h2>Discussion</h2><p class="muted">Join a room and talk manga in real time.</p></div>
         <form id="room-form" class="inline">
           <input id="room-name" value="general" aria-label="Room name" maxlength="64">
           <button class="primary" type="submit">Join room</button>
@@ -79,7 +106,7 @@
     </section>
 
     <section id="view-alerts" class="view">
-      <div class="head"><h2>Chapter alerts</h2>
+      <div class="head"><div><p class="eyebrow">UPDATES / 04</p><h2>Chapter alerts</h2><p class="muted">New releases from your manga community.</p></div>
         <span id="alerts-state" class="muted"></span>
       </div>
       <p class="muted">You are subscribed automatically while logged in. Alerts arrive over UDP, so delivery is best-effort and nothing is stored while you are offline.</p>
@@ -98,6 +125,7 @@
       </details>
     </section>
   </main>
+  <footer class="site-footer"><span>MANGA<strong>HUB</strong> · Your personal manga tracker</span><span>Concept artwork only · No manga pages hosted</span></footer>
 
   <dialog id="detail" aria-labelledby="detail-title">
     <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>

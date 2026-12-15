@@ -211,3 +211,18 @@ func TestEventsBridgeTCPAndUDP(t *testing.T) {
 	}
 	wait(`"total_chapters":1200`) // UDP chapter alert
 }
+
+func TestConceptArtworkServedLocally(t *testing.T) {
+ backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+ defer backend.Close()
+ srv := newGateway(t, backend.URL, "127.0.0.1:1", "127.0.0.1:1")
+ for _, id := range []string{"one-piece","naruto","bleach","dragon-ball","death-note","demon-slayer","jujutsu-kaisen","my-hero-academia","haikyu","the-promised-neverland","dr-stone","assassination-classroom","chainsaw-man","spy-x-family","sakamoto-days","black-clover","one-punch-man","kaiju-no-8","kaguya-sama","golden-kamuy","mashle","hells-paradise","food-wars","yu-yu-hakusho","blue-flag","undead-unluck","attack-on-titan","fairy-tail","a-silent-voice","your-lie-in-april","fire-force","vinland-saga","blue-lock","kurokos-basketball","slam-dunk", "default"} {
+  resp, err := http.Get(srv.URL + "/covers/" + id + ".svg")
+  if err != nil { t.Fatal(err) }
+  body, err := io.ReadAll(resp.Body); resp.Body.Close()
+  if err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "<svg") || !strings.Contains(resp.Header.Get("Content-Type"), "image/svg+xml") { t.Fatalf("artwork %s: HTTP %d, %v", id, resp.StatusCode, err) }
+ }
+ page, err := http.Get(srv.URL + "/"); if err != nil { t.Fatal(err) }
+ body, err := io.ReadAll(page.Body); page.Body.Close(); if err != nil { t.Fatal(err) }
+ for _, id := range []string{"login-form", "register-form", "register-confirm", "genre-filter", "status-filter"} { if !strings.Contains(string(body), "id=\""+id+"\"") { t.Fatalf("missing element %s", id) } }
+}
